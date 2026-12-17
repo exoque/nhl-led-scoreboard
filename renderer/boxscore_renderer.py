@@ -5,14 +5,14 @@ from renderer.rotate_screen_render import RotateScreenRenderer
 class BoxscoreRenderer(RotateScreenRenderer):
     KEY_BOXSCORE_RENDERER = 'boxscore_renderer'
 
-    def __init__(self, teams, config, render_surface):
-        super().__init__(config, render_surface)
+    def __init__(self, teams, config):
+        super().__init__(config)
         self.teams = teams
 
     def _do_render(self, image, draw, frame_time):
-        goal_data = self._get_item_to_display()
+        goal_data = self._get_item_to_display(frame_time)
 
-        if not self._item_has_changed():
+        if goal_data is None:
             return
 
         self._render_left_text(draw, "{} {} {}".format(goal_data.time, self.teams[goal_data.team].abbreviation, goal_data.strength), self.text_y_pos)
@@ -20,8 +20,6 @@ class BoxscoreRenderer(RotateScreenRenderer):
         self._render_left_text(draw, self._build_player_text(goal_data.scorer), self._move_to_next_line())
         self._render_left_text(draw, self._build_player_text(goal_data.assist1), self._move_to_next_line())
         self._render_left_text(draw, self._build_player_text(goal_data.assist2), self._move_to_next_line())
-
-        self._refresh_screen(image)
 
     def update_data(self, data):
         super().update_data(data.events)

@@ -42,25 +42,25 @@ class MainRenderer:
 
     def __init_boxscore_renderer(self):
         teams = self.data[DataSource.KEY_TEAMS]
-        return BoxscoreRenderer(teams, self._get_renderer_config(), self.render_surface)
+        return BoxscoreRenderer(teams, self._get_renderer_config())
 
     def __init_game_day_renderer(self):
         teams = self.data[DataSource.KEY_TEAMS]
-        return GameDayRenderer(teams, self._get_renderer_config(), self.render_surface)
+        return GameDayRenderer(teams, self._get_renderer_config())
 
     def __init_game_renderer(self):
         teams = self.data[DataSource.KEY_TEAMS]
-        return GameRenderer(teams, self._get_renderer_config(), self.render_surface)
+        return GameRenderer(teams, self._get_renderer_config())
 
     def __init_scrolling_text_renderer(self):
         return ScrollingTextRenderer("This is a really long text which doesn't fit on the screen so it has to be scrolled.",
-                                     self._get_renderer_config(), self.render_surface)
+                                     self._get_renderer_config())
 
     def __init_animation_renderer(self):
-        return AnimationRenderer(self._get_renderer_config(), self.render_surface, "Assets/goal_light_animation.gif")
+        return AnimationRenderer(self._get_renderer_config(), "Assets/goal_light_animation.gif")
 
     def __init_page_indicator_renderer(self):
-        return PageIndicatorRenderer(self._get_renderer_config(), self.render_surface)
+        return PageIndicatorRenderer(self._get_renderer_config())
 
     def _get_renderer_config(self):
         return RendererConfig(self.screen_config, self.config)

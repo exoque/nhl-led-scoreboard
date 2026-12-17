@@ -1,19 +1,27 @@
 from abc import ABC, abstractmethod
 from math import floor
 
-from PIL import ImageFont, ImageDraw, Image
+from PIL import ImageFont, ImageDraw
 
 from utils import center_text, right_text
 
 
 class Renderer(ABC):
+    """Draws one kind of screen onto an image.
 
-    def __init__(self, config, render_surface):
+    Renderers only draw; the ScreenController decides when a frame is needed
+    and pushes it to the display.
+    """
+
+    # True for renderers whose content moves on its own (animations, scrolling
+    # text). The screen controller runs at full frame rate while they are shown.
+    animated = False
+
+    def __init__(self, config):
         self.config = config
         self.font = ImageFont.truetype("fonts/score_large.otf", floor(self.config.screen_config.height / 2))
         self.font_mini = ImageFont.truetype("fonts/04B_24__.TTF", floor(self.config.screen_config.height / 4))
         self.text_color = (255, 255, 255)
-        self.render_surface = render_surface
         self.text_y_pos_init = 0
         self.text_y_pos = 0
         self.data = None
@@ -26,15 +34,18 @@ class Renderer(ABC):
     def update_data(self, data):
         self.data = data
 
+    def content_key(self, frame_time):
+        """Describe what render() would draw at frame_time.
+
+        Return a hashable value that changes whenever the drawn image would
+        change; the screen controller skips drawing while it stays the same.
+        Return None to be drawn on every frame.
+        """
+        return None
+
     @abstractmethod
     def _do_render(self, image, draw, frame_time):
         pass
-
-    def _refresh_screen(self, image):
-        self.render_surface.render(image)
-
-        # Refresh the Data image.
-        image = Image.new('RGB', (self._get_screen_width(), self._get_screen_height()))
 
     def _render_center_text(self, draw, text, y, font=None):
         x = center_text(self._get_text_length(font, text), self._get_center())

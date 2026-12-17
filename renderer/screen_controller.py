@@ -2,7 +2,7 @@ import time
 
 from queue import Queue
 
-from PIL import Image, ImageFont, ImageDraw
+from PIL import Image
 
 from data.data_source import DataSource
 from data.game import GameStateChange
@@ -34,6 +34,9 @@ class RenderState(Enum):
 class ScreenController:
     # Seconds each step of the goal sequence stays on screen.
     STATE_DISPLAY_TIME = 5
+    # Seconds between loop passes while nothing on screen animates. Animated
+    # screens use config.sleep_time instead.
+    IDLE_FRAME_INTERVAL = 0.25
 
     def __init__(self, config, render_surface, data_source, data, renderers):
         self.config = config
@@ -45,8 +48,10 @@ class ScreenController:
         self.screen_config = ScreenConfig("64x32_config", self.frame_time)
         self.width = self.screen_config.width
         self.height = self.screen_config.height
-        self.image = None
-        self.draw = None
+        # What the display shows right now: (renderer, its content key), or
+        # None if the last frame must be redrawn regardless.
+        self.screen_key = None
+        self.screen_renderer = None
         self.config.data_needed = {}
         self.display_time = 5
         self.start_time = None
@@ -62,15 +67,12 @@ class ScreenController:
 
         while True:
             self.frame_time = time.time()
-            self.init_image()
-
-            #logging.info("Started frame with time '%d'.", self.frame_time)
 
             if self.data_source.must_update(self.frame_time):
                 self.update_data()
 
             self.render()
-            time.sleep(self.config.sleep_time)
+            time.sleep(self.__frame_interval())
 
     def update_data(self):
         logging.debug("Entered update_data, time: %d", self.frame_time)
@@ -179,26 +181,26 @@ class ScreenController:
     def render_game(self):
         renderer = self.renderers[GameRenderer.KEY_GAME_RENDERER]
         renderer.update_data(self.current_game)
-        renderer.render(self.image, self.frame_time)
+        self.__draw(renderer)
 
     def render_goal(self):
 
         logging.debug("Rendering goal with state %s", self.render_state)
 
         if self.render_state == RenderState.Goal_Light:
-            self.renderers[AnimationRenderer.KEY_ANIMATION_RENDERER].render(self.image, self.frame_time)
+            self.__draw(self.renderers[AnimationRenderer.KEY_ANIMATION_RENDERER])
 
             if self.__should_move_to_next_state():
                 self.__enter_state(RenderState.Goal_Scorer)
         elif self.render_state == RenderState.Goal_Scorer:
-            self.renderers[BoxscoreRenderer.KEY_BOXSCORE_RENDERER].render(self.image, self.frame_time)
+            self.__draw(self.renderers[BoxscoreRenderer.KEY_BOXSCORE_RENDERER])
 
             if self.__should_move_to_next_state():
                 self.__enter_state(RenderState.Goal_Result)
         elif self.render_state == RenderState.Goal_Result:
             renderer = self.renderers[GameRenderer.KEY_GAME_RENDERER]
             renderer.update_data(self.priority_game)
-            renderer.render(self.image, self.frame_time)
+            self.__draw(renderer)
 
             if self.__should_move_to_next_state():
                 self.__enter_state(RenderState.Goal_Reset)
@@ -215,7 +217,7 @@ class ScreenController:
         if self.render_state == RenderState.Period_End_Start:
             renderer.update_data(self.priority_game)
             self.__enter_state(RenderState.Period_End)
-        renderer.render(self.image, self.frame_time)
+        self.__draw(renderer)
 
         if renderer.all_items_shown():
             self.__enter_state(RenderState.Reset)
@@ -228,7 +230,7 @@ class ScreenController:
         if self.render_state == RenderState.Game_End_Start:
             renderer.update_data(self.priority_game)
             self.__enter_state(RenderState.Game_End)
-        renderer.render(self.image, self.frame_time)
+        self.__draw(renderer)
 
         if renderer.all_items_shown():
             self.__enter_state(RenderState.Reset)
@@ -250,8 +252,27 @@ class ScreenController:
     def __should_move_to_next_state(self):
         return time.time() - self.state_start_time > self.STATE_DISPLAY_TIME
 
-    def init_image(self):
-        self.image = Image.new('RGB', (self.width, self.height))
-        self.draw = ImageDraw.Draw(self.image)
+    def __draw(self, renderer):
+        """Draw the renderer's content and push it to the display.
+
+        Skipped when the display already shows exactly this content, which is
+        most of the time: scores and clocks only change with each data update.
+        """
+        content_key = renderer.content_key(self.frame_time)
+        screen_key = None if content_key is None else (renderer, content_key)
+        if screen_key is not None and screen_key == self.screen_key:
+            return
+
+        image = Image.new('RGB', (self.width, self.height))
+        renderer.render(image, self.frame_time)
+        self.render_surface.render(image)
+
+        self.screen_key = screen_key
+        self.screen_renderer = renderer
+
+    def __frame_interval(self):
+        if self.screen_renderer is not None and self.screen_renderer.animated:
+            return self.config.sleep_time
+        return max(self.config.sleep_time, self.IDLE_FRAME_INTERVAL)
 
 

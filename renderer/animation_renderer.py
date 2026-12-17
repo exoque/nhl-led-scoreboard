@@ -10,12 +10,13 @@ class AnimationRenderer(Renderer):
     frame that belongs to the time elapsed since restart(); the animation loops.
     """
     KEY_ANIMATION_RENDERER = 'animation_renderer'
+    animated = True
 
     # Used for GIF frames that carry no duration of their own.
     DEFAULT_FRAME_DURATION = 0.1
 
-    def __init__(self, config, render_surface, image_path):
-        super().__init__(config, render_surface)
+    def __init__(self, config, image_path):
+        super().__init__(config)
         self.frames, self.frame_durations = self._load_frames(image_path)
         self.total_duration = sum(self.frame_durations)
         self.start_time = None
@@ -24,12 +25,16 @@ class AnimationRenderer(Renderer):
         """Start the animation from its first frame on the next render."""
         self.start_time = None
 
+    def content_key(self, frame_time):
+        if self.start_time is None:
+            return None
+        return self._frame_index(frame_time)
+
     def _do_render(self, image, draw, frame_time):
         if self.start_time is None:
             self.start_time = frame_time
 
         image.paste(self.frames[self._frame_index(frame_time)])
-        self._refresh_screen(image)
 
     def _frame_index(self, frame_time):
         elapsed = (frame_time - self.start_time) % self.total_duration

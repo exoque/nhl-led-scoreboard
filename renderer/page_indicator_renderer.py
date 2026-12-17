@@ -10,8 +10,8 @@ import time
 class PageIndicatorRenderer(Renderer):
     KEY_PAGE_INDICATOR_RENDERER = 'page_indicator_renderer'
 
-    def __init__(self, config, render_surface):
-        super().__init__(config, render_surface)
+    def __init__(self, config):
+        super().__init__(config)
 
         self.display_time = 5
         self.start_time = None

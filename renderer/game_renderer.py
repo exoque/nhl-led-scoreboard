@@ -1,9 +1,7 @@
 import logging
-import time
 from calendar import month_abbr
 from datetime import datetime
 
-from data.data_source import DataSource
 from renderer.renderer import Renderer
 from renderer.scrolling_text_renderer import ScrollingTextRenderer
 from renderer.team_logos import TeamLogos
@@ -13,49 +11,25 @@ from utils import convert_time
 class GameRenderer(Renderer):
     KEY_GAME_RENDERER = 'game_renderer'
 
-    def __init__(self, teams, config, render_surface):
-        super().__init__(config, render_surface)
-        self.scrolling_renderer = ScrollingTextRenderer(self.data, self.config, self.render_surface, scroll_speed=10, text_y_pos_init=26)
+    def __init__(self, teams, config):
+        super().__init__(config)
+        self.scrolling_renderer = ScrollingTextRenderer(self.data, self.config, scroll_speed=10, text_y_pos_init=26)
         self.current_item = -1
         self.teams = teams
         self.logos = TeamLogos()
 
+    def content_key(self, frame_time):
+        game = self.__get_game()
+        if game is None:
+            return 'off_day'
+        return (game.key, game.game_status, game.game_date, game.game_time,
+                game.period, game.time, game.home_score, game.away_score)
+
     def _do_render(self, image, draw, frame_time):
+        self._render_graphical_version(self.__get_game(), image, draw)
 
-        game_info = None if not self.data else self.data.game
-
-        #self.__draw_team_logos(image, game_info.home_team_id, game_info.away_team_id)
-
-        #score = self.format_score(game_info)
-        #period = game_info.period
-
-        #self.__draw_status_text(draw, period, score, "")
-
-        self._render_graphical_version(game_info, image, draw)
-
-        self._refresh_screen(image)
-        return
-
-        event_list = self.data[DataSource.KEY_GAME_STATS_UPDATE][1]
-
-        if len(event_list) == 0 or self.is_finished():
-            self._refresh_screen(image)
-            return
-
-        if self.scrolling_renderer.is_finished():
-            self.current_item = self.current_item + 1
-
-            if self.current_item >= len(self.data[DataSource.KEY_GAME_STATS_UPDATE][1]):
-                return
-
-            event = event_list[self.current_item]
-            self.scrolling_renderer.update_data(event.result.description)
-        elif self.current_item == -1:
-            self.current_item = 0
-            event = event_list[self.current_item]
-            self.scrolling_renderer.update_data(event.result.description)
-
-        self.scrolling_renderer.render(image, frame_time)
+    def __get_game(self):
+        return None if not self.data else self.data.game
 
     def is_finished(self):
         return self.current_item >= -1 #len(self.data[DataSource.KEY_GAME_STATS_UPDATE][1])

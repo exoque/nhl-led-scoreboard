@@ -11,31 +11,22 @@ import logging
 
 
 class GameDayRenderer(RotateScreenRenderer):
-    def __init__(self, teams, config, render_surface):
-        super().__init__(config, render_surface)
+    def __init__(self, teams, config):
+        super().__init__(config)
         self.teams = teams
 
     def update_data(self, data):
         super().update_data(data[DataSource.KEY_GAMES])
 
     def _do_render(self, image, draw, frame_time):
-        logging.debug(self.current_item)
-
-        data = self._get_item_to_display()
-
-        if not self._item_has_changed():
-            return
-        else:
-            logging.debug('rendering')
+        data = self._get_item_to_display(frame_time)
 
         if False:
             self._render_text_version(data, draw)
         else:
             self._render_graphical_version(data, image, draw)
 
-        self._draw_page_indicator(draw)
-
-        self._refresh_screen(image)
+        self._draw_page_indicator(draw, self._current_index(frame_time))
 
     def _render_text_version(self, data, draw):
         if self.__is_off_day(data):

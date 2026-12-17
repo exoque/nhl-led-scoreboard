@@ -1,62 +1,56 @@
+import time
 from abc import abstractmethod
 
 from PIL import ImageColor
 
 from renderer.renderer import Renderer
-import logging
-import time
 
 
 class RotateScreenRenderer(Renderer):
-    def __init__(self, config, render_surface):
-        super().__init__(config, render_surface)
+    """Shows the items in self.data one after another, display_time seconds each.
+
+    The item on screen follows from the time since update_data(), so asking
+    which item is shown has no side effects.
+    """
+
+    def __init__(self, config):
+        super().__init__(config)
 
         self.display_time = 5
         self.start_time = None
-        self.current_item = 0
-        self.last_item = -1
-        self.rotation_completed = False
+        # Bumped on every update_data(), so new data with the same item index
+        # still counts as new content.
+        self._data_version = 0
 
     @abstractmethod
     def _do_render(self, image, draw, frame_time):
         pass
 
-    def _get_item_to_display(self):
-        if self.data is None or len(self.data) == 0:
-            return None
-
-        if self.start_time is not None:
-            logging.debug(time.time() - self.start_time)
-            self.last_item = self.current_item
-
-            if self.display_time <= time.time() - self.start_time:
-                self.last_item = self.current_item
-                self.current_item = (self.current_item + 1) % len(self.data)
-                self.rotation_completed = self.current_item == 0
-                self.start_time = time.time()
-                self.text_y_pos = 0
-        else:
-            self.start_time = time.time()
-
-        logging.debug(self.current_item)
-        logging.debug("last item: {}".format(self.last_item))
-        return self.data[self.current_item]
-
-    def _item_has_changed(self):
-        return self.current_item != self.last_item
-
-    def all_items_shown(self):
-        return self.rotation_completed
-
     def update_data(self, data):
         super().update_data(data)
-        self.start_time = None
-        self.current_item = 0
-        self.last_item = -1
-        self.rotation_completed = False
+        self._data_version += 1
+        self.start_time = time.time()
+
+    def content_key(self, frame_time):
+        return self._data_version, self._current_index(frame_time)
+
+    def all_items_shown(self):
+        if not self.data:
+            return True
+        return time.time() - self.start_time >= self.display_time * len(self.data)
+
+    def _current_index(self, frame_time):
+        if not self.data:
+            return None
+        elapsed = max(0.0, frame_time - self.start_time)
+        return int(elapsed // self.display_time) % len(self.data)
+
+    def _get_item_to_display(self, frame_time):
+        index = self._current_index(frame_time)
+        return None if index is None else self.data[index]
 
     #FIXME: correct implementation
-    def _draw_page_indicator_scaled(self, draw):
+    def _draw_page_indicator_scaled(self, draw, current_index):
         color = ImageColor.getcolor('white', 'RGB')
         color_current_item = ImageColor.getcolor('red', 'RGB')
         num_items = len(self.data)
@@ -73,10 +67,10 @@ class RotateScreenRenderer(Renderer):
         size = item_width - 1 if small else item_width
 
         for i in range(0, num_items):
-            draw.rectangle([x, y, x + size, y + size], color if i != self.current_item else color_current_item)
+            draw.rectangle([x, y, x + size, y + size], color if i != current_index else color_current_item)
             x = x + (size + item_width)
 
-    def _draw_page_indicator(self, draw):
+    def _draw_page_indicator(self, draw, current_index):
         if self.data is None or len(self.data) == 0:
             return
 
@@ -94,11 +88,10 @@ class RotateScreenRenderer(Renderer):
         size = 0 if small else 1
 
         for i in range(0, num_items):
-            draw.rectangle([x, y, x + size, y + size], color if i != self.current_item else color_current_item)
+            draw.rectangle([x, y, x + size, y + size], color if i != current_index else color_current_item)
             x = x + (size + 2)
 
     @staticmethod
     def _get_last_part(text):
         parts = text.split()
         return parts[len(parts) - 1]
-

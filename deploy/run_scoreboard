@@ -1,0 +1,3 @@
+#!/bin/sh
+cd scoreboard
+python3 main.py --led-gpio-mapping=adafruit-hat-pwm --led-brightness=20 --led-slowdown-gpio=2 --led-pwm-lsb-nanoseconds=240

@@ -1,0 +1,17 @@
+[Unit]
+Description=NHL LED scoreboard
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=simple
+# run_scoreboard holds the LED matrix flags; it changes into ./scoreboard.
+WorkingDirectory=/home/pi
+ExecStart=/home/pi/run_scoreboard
+# Runs as root for GPIO access; the matrix library drops to user daemon.
+User=root
+Restart=on-failure
+RestartSec=10
+
+[Install]
+WantedBy=multi-user.target

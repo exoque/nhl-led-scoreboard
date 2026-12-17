@@ -263,7 +263,9 @@ class DataSourceNhl(DataSource):
                 assist = event['assists'][1]
                 assist2 = DataSourceNhl._build_player(assist, assist.get('assistsToDate'))
 
-        return Goal(time, team, None, strength, scorer, assist1, assist2, goalie, DataSourceNhl._build_result(event))
+        period = event['periodDescriptor']['number'] if 'periodDescriptor' in event else event.get('period')
+
+        return Goal(time, team, None, strength, scorer, assist1, assist2, goalie, DataSourceNhl._build_result(event), period)
 
     @staticmethod
     def _build_player(player, season_total):
@@ -287,6 +289,7 @@ class DataSourceNhl(DataSource):
 
     def _build_game(self, game):
         period = None
+        period_number = None
         game_time = None
         goals = []
 
@@ -295,7 +298,8 @@ class DataSourceNhl(DataSource):
             period = self.__get_current_period(linescore)
             game_time = self.__get_current_period_time_remaining(linescore)
         elif 'periodDescriptor' in game:
-            period = self.__get_period_text(str(game['periodDescriptor']['number']))
+            period_number = game['periodDescriptor']['number']
+            period = self.__get_period_text(str(period_number))
             if 'clock' in game:
                 clock = game['clock']
                 # 'END' marks an intermission, like the old statsapi did. The
@@ -325,7 +329,8 @@ class DataSourceNhl(DataSource):
                     convert_time(game['startTimeUTC']).strftime("%I:%M"),
                     h_team,
                     a_team,
-                    goals)
+                    goals,
+                    period_number)
 
     # Maps the API's gameState to the old statsapi status codes the rest of the
     # code uses: 1 scheduled, 3 live, 4 live in the final minutes ("critical"),

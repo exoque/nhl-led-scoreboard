@@ -21,8 +21,9 @@ class BoxscoreRenderer(RotateScreenRenderer):
         self._render_left_text(draw, self._build_player_text(goal_data.assist1), self._move_to_next_line())
         self._render_left_text(draw, self._build_player_text(goal_data.assist2), self._move_to_next_line())
 
-    def update_data(self, data):
-        super().update_data(data.events)
+    def update_data(self, goals):
+        """Show the given list of goals, starting with the first."""
+        super().update_data(goals)
 
     def _build_player_text(self, player):
         if player is None:

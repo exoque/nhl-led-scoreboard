@@ -59,6 +59,8 @@ class ScreenController:
         self.start_time = None
         self.current_game = None
         self.priority_game = None
+        # Goals the box score shows for the event of priority_game.
+        self.priority_goals = []
         self.render_state = RenderState.Game
         self.state_start_time = time.time()
         self.event_queue = Queue()
@@ -109,24 +111,26 @@ class ScreenController:
 
         logging.info("GameStateChange %d for game %s", state_change, game.key)
 
-        # The schedule lists every goal of the game; the box score shows the
-        # latest one. Without any goal there is nothing to show.
-        if not game.goals:
-            logging.info("No goals for game %s yet", game.key)
-            return
-        logging.info("Latest goal: %s", game.goals[-1])
-
-        self.data.update_events(game.key, [game.goals[-1]])
         data_game = self.data.games[game.key]
+        goals = game.goals
         if GameStateChange.HOME_TEAM_SCORED in state_change or GameStateChange.AWAY_TEAM_SCORED in state_change:
-            logging.info("HOME_TEAM_SCORED or AWAY_TEAM_SCORED")
-            self.event_queue.put((data_game, RenderState.Goal_Light))
+            self.__queue_event(data_game, RenderState.Goal_Light, goals[-1:])
         if GameStateChange.PERIOD_END in state_change:
-            logging.info("PERIOD_END")
-            self.event_queue.put((data_game, RenderState.Period_End_Start))
+            period_goals = [goal for goal in goals if goal.period == game.period_number]
+            self.__queue_event(data_game, RenderState.Period_End_Start, period_goals)
         if GameStateChange.GAME_END in state_change:
-            logging.info("GAME_END")
-            self.event_queue.put((data_game, RenderState.Game_End_Start))
+            self.__queue_event(data_game, RenderState.Game_End_Start, goals)
+
+    def __queue_event(self, data_game, state, goals):
+        """Queue a screen sequence for a game event, with the goals its box score shows.
+
+        Events without any goal to show are skipped.
+        """
+        if not goals:
+            logging.info("No goals to show for %s in game %s", state.name, data_game.game.key)
+            return
+        logging.info("Queueing %s for game %s with %d goal(s)", state.name, data_game.game.key, len(goals))
+        self.event_queue.put((data_game, state, goals))
 
     def render(self):
         logging.debug("Event queue in render: %s", self.event_queue.queue)
@@ -136,8 +140,9 @@ class ScreenController:
             logging.debug("Showing priority game")
         elif not self.event_queue.empty():
             logging.debug("Taking next event from queue")
-            game, state = self.event_queue.get()
+            game, state, goals = self.event_queue.get()
             self.priority_game = game
+            self.priority_goals = goals
             self.__enter_state(state)
         elif self.start_time is None or self.display_time <= time.time() - self.start_time:
             logging.debug("Rotating to next game")
@@ -203,7 +208,7 @@ class ScreenController:
 
         renderer = self.renderers[BoxscoreRenderer.KEY_BOXSCORE_RENDERER]
         if self.render_state == RenderState.Period_End_Start:
-            renderer.update_data(self.priority_game)
+            renderer.update_data(self.priority_goals)
             self.__enter_state(RenderState.Period_End)
         self.__draw(renderer)
 
@@ -216,7 +221,7 @@ class ScreenController:
 
         renderer = self.renderers[BoxscoreRenderer.KEY_BOXSCORE_RENDERER]
         if self.render_state == RenderState.Game_End_Start:
-            renderer.update_data(self.priority_game)
+            renderer.update_data(self.priority_goals)
             self.__enter_state(RenderState.Game_End)
         self.__draw(renderer)
 
@@ -235,7 +240,7 @@ class ScreenController:
         if state == RenderState.Goal_Light:
             self.renderers[AnimationRenderer.KEY_ANIMATION_RENDERER].restart()
         elif state == RenderState.Goal_Scorer:
-            self.renderers[BoxscoreRenderer.KEY_BOXSCORE_RENDERER].update_data(self.priority_game)
+            self.renderers[BoxscoreRenderer.KEY_BOXSCORE_RENDERER].update_data(self.priority_goals)
 
     def __should_move_to_next_state(self):
         return time.time() - self.state_start_time > self.STATE_DISPLAY_TIME

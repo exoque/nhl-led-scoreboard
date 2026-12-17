@@ -20,9 +20,12 @@ FINAL_GAME_STATES = {5, 6, 7}
 
 class Game:
 
-    def __init__(self, key, period, time, home_team_id, home_score, away_team_id, away_score, game_status, game_date, game_time, home_team, away_team, goals):
+    def __init__(self, key, period, time, home_team_id, home_score, away_team_id, away_score, game_status, game_date, game_time, home_team, away_team, goals, period_number=None):
         self.key = key
+        # period is the text shown on screen ('2nd', 'OT'); period_number is
+        # the current period as a number, used to find the goals of a period.
         self.period = period
+        self.period_number = period_number
         self.time = time
         self.home_team_id = home_team_id
         self.home_score = home_score
@@ -69,6 +72,7 @@ class Game:
         self.game_state = game_state
 
         self.period = game.period
+        self.period_number = game.period_number
         self.time = game.time
         self.home_score = game.home_score
         self.away_score = game.away_score

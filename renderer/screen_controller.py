@@ -54,8 +54,6 @@ class ScreenController:
         self.event_queue = Queue()
 
     def run(self):
-        updated_data = self.data_source.load_teams()
-        self.config.data_needed[updated_data[0]] = updated_data[1]
         self.config.data_needed = {DataSource.KEY_GAMES: {}, DataSource.KEY_GAME_STATS_UPDATE: {}, DataSource.KEY_GAME_INFO: {},
                        DataSource.KEY_GAME_STATS: {}}
 
@@ -88,11 +86,8 @@ class ScreenController:
 
         for game in api_data[DataSource.KEY_GAMES]:
             if 2 < game.game_status < 7 or game.key not in self.data.games:
-                self.config.data_needed[DataSource.KEY_GAME_INFO]['key'] = game.key
-
-                updated_data = self.data_source.load_game_info(self.config.data_needed[DataSource.KEY_GAME_INFO]['key'])
-                api_data[updated_data[0]] = updated_data[1]
-
+                # The day schedule already holds everything we need for each
+                # game, so no extra per-game request is made here.
                 state_change = self.data.update_game(game.key, game, {})
                 if GameStateChange.HOME_TEAM_SCORED in state_change \
                         or GameStateChange.AWAY_TEAM_SCORED in state_change \

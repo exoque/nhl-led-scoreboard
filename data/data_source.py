@@ -15,12 +15,18 @@ class DataSource(ABC):
     KEY_GAME_STATS = 'game_stats'
     KEY_GAME_STATS_UPDATE = 'game_stats_update'
 
+    # Seconds to wait for the NHL API before giving up on a request.
+    REQUEST_TIMEOUT = 10
+
     def __init__(self, config):
         self.config = config
         self.url = config.url
         self.stats_url = config.stats_url
         self.last_update_time = None
         self.data = {}
+        # One session for all requests, so the TCP + TLS connection is reused
+        # instead of being negotiated again for every call.
+        self._session = requests.Session()
 
     def update_data(self, data_needed):
 
@@ -80,11 +86,9 @@ class DataSource(ABC):
     def _update_time(self):
         self.last_update_time = time.time()
 
-    @staticmethod
-    def _execute_request(url):
+    def _execute_request(self, url):
         try:
-            #logging.info(url)
-            response = requests.get(url)
+            response = self._session.get(url, timeout=self.REQUEST_TIMEOUT)
             data = response.json()
             #logging.info(data)
             return data

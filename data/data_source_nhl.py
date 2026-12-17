@@ -263,9 +263,12 @@ class DataSourceNhl(DataSource):
                 assist = event['assists'][1]
                 assist2 = DataSourceNhl._build_player(assist, assist.get('assistsToDate'))
 
-        period = event['periodDescriptor']['number'] if 'periodDescriptor' in event else event.get('period')
+        period_descriptor = event.get('periodDescriptor', {})
+        period = period_descriptor.get('number', event.get('period'))
+        period_type = period_descriptor.get('periodType')
 
-        return Goal(time, team, None, strength, scorer, assist1, assist2, goalie, DataSourceNhl._build_result(event), period)
+        return Goal(time, team, None, strength, scorer, assist1, assist2, goalie, DataSourceNhl._build_result(event),
+                    period, period_type)
 
     @staticmethod
     def _build_player(player, season_total):

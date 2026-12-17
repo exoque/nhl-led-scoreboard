@@ -15,6 +15,9 @@ from renderer.scrolling_text_renderer import ScrollingTextRenderer
 
 
 class MainRenderer:
+    # Seconds the game-end box score may take for all goals together.
+    GAME_END_BOXSCORE_TIME = 15
+
     def __init__(self, render_surface, config):
         self.render_surface = render_surface
         self.config = config
@@ -35,6 +38,7 @@ class MainRenderer:
         self.data[updated_data[0]] = updated_data[1]
         self.renderers[GameRenderer.KEY_GAME_RENDERER] = self.__init_game_renderer()
         self.renderers[BoxscoreRenderer.KEY_BOXSCORE_RENDERER] = self.__init_boxscore_renderer()
+        self.renderers[BoxscoreRenderer.KEY_GAME_END_BOXSCORE_RENDERER] = self.__init_game_end_boxscore_renderer()
         self.renderers[AnimationRenderer.KEY_ANIMATION_RENDERER] = self.__init_animation_renderer()
         self.renderers[PageIndicatorRenderer.KEY_PAGE_INDICATOR_RENDERER] = self.__init_page_indicator_renderer()
 
@@ -42,6 +46,11 @@ class MainRenderer:
 
     def __init_boxscore_renderer(self):
         return BoxscoreRenderer(self._get_renderer_config())
+
+    def __init_game_end_boxscore_renderer(self):
+        # Covers the whole game, so each goal shows its period.
+        return BoxscoreRenderer(self._get_renderer_config(), show_period=True,
+                                max_total_time=self.GAME_END_BOXSCORE_TIME)
 
     def __init_game_day_renderer(self):
         teams = self.data[DataSource.KEY_TEAMS]

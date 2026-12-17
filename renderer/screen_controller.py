@@ -210,23 +210,29 @@ class ScreenController:
         if self.render_state == RenderState.Period_End_Start:
             renderer.update_data(self.priority_goals)
             self.__enter_state(RenderState.Period_End)
-        self.__draw(renderer)
 
+        # Checked before drawing: once every goal was shown, the rotation
+        # would wrap around and flash the first goal again.
         if renderer.all_items_shown():
             self.__enter_state(RenderState.Reset)
+            return
+        self.__draw(renderer)
 
     def render_game_end(self):
         # Show boxscore for game
         logging.debug("Rendering game end")
 
-        renderer = self.renderers[BoxscoreRenderer.KEY_BOXSCORE_RENDERER]
+        renderer = self.renderers[BoxscoreRenderer.KEY_GAME_END_BOXSCORE_RENDERER]
         if self.render_state == RenderState.Game_End_Start:
             renderer.update_data(self.priority_goals)
             self.__enter_state(RenderState.Game_End)
-        self.__draw(renderer)
 
+        # Checked before drawing: once every goal was shown, the rotation
+        # would wrap around and flash the first goal again.
         if renderer.all_items_shown():
             self.__enter_state(RenderState.Reset)
+            return
+        self.__draw(renderer)
 
     def __enter_state(self, state):
         """Switch to a new render state and prepare its renderer once.

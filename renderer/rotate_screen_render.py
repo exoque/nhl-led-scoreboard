@@ -10,13 +10,16 @@ class RotateScreenRenderer(Renderer):
     """Shows the items in self.data one after another, display_time seconds each.
 
     The item on screen follows from the time since update_data(), so asking
-    which item is shown has no side effects.
+    which item is shown has no side effects. With max_total_time set, items
+    are shown for less than display_time when needed so that all of them
+    together take at most max_total_time seconds.
     """
 
-    def __init__(self, config):
+    def __init__(self, config, max_total_time=None):
         super().__init__(config)
 
         self.display_time = 5
+        self.max_total_time = max_total_time
         self.start_time = None
         # Bumped on every update_data(), so new data with the same item index
         # still counts as new content.
@@ -37,13 +40,18 @@ class RotateScreenRenderer(Renderer):
     def all_items_shown(self):
         if not self.data:
             return True
-        return time.time() - self.start_time >= self.display_time * len(self.data)
+        return time.time() - self.start_time >= self._item_display_time() * len(self.data)
+
+    def _item_display_time(self):
+        if self.max_total_time is None:
+            return self.display_time
+        return min(self.display_time, self.max_total_time / len(self.data))
 
     def _current_index(self, frame_time):
         if not self.data:
             return None
         elapsed = max(0.0, frame_time - self.start_time)
-        return int(elapsed // self.display_time) % len(self.data)
+        return int(elapsed // self._item_display_time()) % len(self.data)
 
     def _get_item_to_display(self, frame_time):
         index = self._current_index(frame_time)

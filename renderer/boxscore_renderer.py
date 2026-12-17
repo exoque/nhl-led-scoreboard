@@ -1,13 +1,12 @@
-from data.data_source import DataSource
 from renderer.rotate_screen_render import RotateScreenRenderer
 
 
 class BoxscoreRenderer(RotateScreenRenderer):
+    """Shows goals one after another: time, team, strength, score and players."""
     KEY_BOXSCORE_RENDERER = 'boxscore_renderer'
 
-    def __init__(self, teams, config):
+    def __init__(self, config):
         super().__init__(config)
-        self.teams = teams
 
     def _do_render(self, image, draw, frame_time):
         goal_data = self._get_item_to_display(frame_time)
@@ -15,7 +14,8 @@ class BoxscoreRenderer(RotateScreenRenderer):
         if goal_data is None:
             return
 
-        self._render_left_text(draw, "{} {} {}".format(goal_data.time, self.teams[goal_data.team].abbreviation, goal_data.strength), self.text_y_pos)
+        # goal_data.team is the team abbreviation, e.g. 'MTL'.
+        self._render_left_text(draw, "{} {} {}".format(goal_data.time, goal_data.team, (goal_data.strength or "").upper()), self.text_y_pos)
         self._render_right_text(draw, "{}-{}".format(goal_data.result.away, goal_data.result.home), self.text_y_pos)
         self._render_left_text(draw, self._build_player_text(goal_data.scorer), self._move_to_next_line())
         self._render_left_text(draw, self._build_player_text(goal_data.assist1), self._move_to_next_line())
@@ -25,4 +25,7 @@ class BoxscoreRenderer(RotateScreenRenderer):
         super().update_data(data.events)
 
     def _build_player_text(self, player):
-        return "" if player is None else "{} ({})".format(self._get_last_part(player.full_name), player.season_total)
+        if player is None:
+            return ""
+        name = self._get_last_part(player.full_name)
+        return name if player.season_total is None else "{} ({})".format(name, player.season_total)

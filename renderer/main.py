@@ -41,8 +41,7 @@ class MainRenderer:
         self.screen_controller.run()
 
     def __init_boxscore_renderer(self):
-        teams = self.data[DataSource.KEY_TEAMS]
-        return BoxscoreRenderer(teams, self._get_renderer_config())
+        return BoxscoreRenderer(self._get_renderer_config())
 
     def __init_game_day_renderer(self):
         teams = self.data[DataSource.KEY_TEAMS]

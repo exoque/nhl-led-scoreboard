@@ -254,22 +254,24 @@ class DataSourceNhl(DataSource):
         assist2 = None
         goalie = None
 
-        scorer = DataSourceNhl._build_player(event)
+        scorer = DataSourceNhl._build_player(event, event.get('goalsToDate'))
         if 'assists' in event:
             if len(event['assists']) > 0:
-                assist1 = DataSourceNhl._build_player(event['assists'][0])
+                assist = event['assists'][0]
+                assist1 = DataSourceNhl._build_player(assist, assist.get('assistsToDate'))
             if len(event['assists']) > 1:
-                assist2 = DataSourceNhl._build_player(event['assists'][1])
+                assist = event['assists'][1]
+                assist2 = DataSourceNhl._build_player(assist, assist.get('assistsToDate'))
 
         return Goal(time, team, None, strength, scorer, assist1, assist2, goalie, DataSourceNhl._build_result(event))
 
     @staticmethod
-    def _build_player(player):
+    def _build_player(player, season_total):
         return EventPlayer(player['playerId'],
                            player['name']['default'],
                            None,
                            None,
-                           None)
+                           season_total)
 
     @staticmethod
     def _build_result(res):
@@ -295,7 +297,10 @@ class DataSourceNhl(DataSource):
         elif 'periodDescriptor' in game:
             period = self.__get_period_text(str(game['periodDescriptor']['number']))
             if 'clock' in game:
-                game_time = game['clock']['timeRemaining']
+                clock = game['clock']
+                # 'END' marks an intermission, like the old statsapi did. The
+                # screen shows it and Game.update() detects period ends with it.
+                game_time = 'END' if clock.get('inIntermission') else clock['timeRemaining']
 
         home_team = game['homeTeam']
         away_team = game['awayTeam']
@@ -322,7 +327,9 @@ class DataSourceNhl(DataSource):
                     a_team,
                     goals)
 
-    #See bottom of game_renderer for codes
+    # Maps the API's gameState to the old statsapi status codes the rest of the
+    # code uses: 1 scheduled, 3 live, 4 live in the final minutes ("critical"),
+    # 5 final, 7 official final. See the __is_* checks in game_renderer.
     @staticmethod
     def __convert_game_state(state):
         if state == 'OFF':
@@ -333,6 +340,8 @@ class DataSourceNhl(DataSource):
             return 1
         elif state == 'LIVE':
             return 3
+        elif state == 'CRIT':
+            return 4
         elif state == 'FINAL':
             return 5
         else:

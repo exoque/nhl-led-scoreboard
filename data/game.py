@@ -13,6 +13,11 @@ class GameStateChange(IntFlag):
     SCORE_CHANGED = 96
 
 
+# Status codes (old statsapi numbering, see DataSourceNhl.__convert_game_state).
+LIVE_GAME_STATES = {3, 4}
+FINAL_GAME_STATES = {5, 6, 7}
+
+
 class Game:
 
     def __init__(self, key, period, time, home_team_id, home_score, away_team_id, away_score, game_status, game_date, game_time, home_team, away_team, goals):
@@ -35,34 +40,31 @@ class Game:
         self.game_state = GameStateChange.NONE
 
     def update(self, game):
+        """Take over the values of a newer copy of this game.
+
+        Returns the GameStateChange flags for what happened in between.
+        """
         game_state = GameStateChange.NONE
+        was_live = self.game_status in LIVE_GAME_STATES
+        is_live = game.game_status in LIVE_GAME_STATES
 
-        if self.game_status != game.game_status:
-            self.game_status = game.game_status
+        if game.game_status != self.game_status:
+            if game.game_status == 1:
+                game_state |= GameStateChange.GAME_START
+            elif is_live and not was_live:
+                game_state |= GameStateChange.PERIOD_START
+            elif was_live and game.game_status in FINAL_GAME_STATES:
+                game_state |= GameStateChange.GAME_END
 
-            # 3 => game started
+        # The clock reads 'END' during intermissions.
+        if is_live and self.time != 'END' and game.time == 'END':
+            game_state |= GameStateChange.PERIOD_END
 
-            # Get the correct values
-            if self.game_status == 1:
-                game_state = game_state | GameStateChange.GAME_START
-            elif self.game_status == 2 or (self.time != 'END' and game.time == 'END'):
-                game_state = game_state | GameStateChange.PERIOD_END
-            elif self.game_status == 3:
-                game_state = game_state | GameStateChange.PERIOD_START
-            elif self.game_status == 4:
-                game_state = game_state | GameStateChange.GAME_END
-
-        if self.game_status == 3 and (self.time != 'END' and game.time == 'END'):
-            game_state = game_state | GameStateChange.PERIOD_END
-
-        # score changed
         if self.home_score < game.home_score:
-            self.home_score = game.home_score
-            game_state = game_state | GameStateChange.HOME_TEAM_SCORED
+            game_state |= GameStateChange.HOME_TEAM_SCORED
 
         if self.away_score < game.away_score:
-            self.away_score = game.away_score
-            game_state = game_state | GameStateChange.AWAY_TEAM_SCORED
+            game_state |= GameStateChange.AWAY_TEAM_SCORED
 
         self.game_state = game_state
 
@@ -72,6 +74,7 @@ class Game:
         self.away_score = game.away_score
         self.game_status = game.game_status
         self.game_time = game.game_time
+        self.goals = game.goals
 
         return game_state
 

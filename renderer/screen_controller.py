@@ -109,18 +109,14 @@ class ScreenController:
 
         logging.info("GameStateChange %d for game %s", state_change, game.key)
 
-        # load_game_stats is a stub without any network access at the moment.
-        # If it makes a request again, move the call into DataUpdater so the
-        # render loop never waits for the network.
-        logging.info("Need data for game key %s", game.key)
-        updated_data = self.data_source.load_game_stats(game.key)
-        logging.info(updated_data)
-        if updated_data is None or not updated_data[1]:
-            logging.info("No game stats for game %s", game.key)
+        # The schedule lists every goal of the game; the box score shows the
+        # latest one. Without any goal there is nothing to show.
+        if not game.goals:
+            logging.info("No goals for game %s yet", game.key)
             return
-        logging.info(updated_data[1][-1])
+        logging.info("Latest goal: %s", game.goals[-1])
 
-        self.data.update_events(game.key, [updated_data[1][-1]])
+        self.data.update_events(game.key, [game.goals[-1]])
         data_game = self.data.games[game.key]
         if GameStateChange.HOME_TEAM_SCORED in state_change or GameStateChange.AWAY_TEAM_SCORED in state_change:
             logging.info("HOME_TEAM_SCORED or AWAY_TEAM_SCORED")

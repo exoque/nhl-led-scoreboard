@@ -318,7 +318,11 @@ class DataSourceNhl(DataSource):
 
         if 'goals' in game:
             for goal in game['goals']:
-                goals.append(self._build_goal(goal))
+                # One malformed goal must not cost the whole schedule update.
+                try:
+                    goals.append(self._build_goal(goal))
+                except Exception:
+                    logging.exception("Could not parse goal %s", goal)
 
         return Game(game['id'],
                     period,

@@ -1,15 +1,13 @@
+import os
 import threading
 
 from data.scoreboard_config import ScoreboardConfig
 from renderer.main import MainRenderer
-from renderer.tkinter_render_surface import TkInterRenderSurface
 from utils import args, led_matrix_options
 from renderer.matrix_render_surface import MatrixRenderSurface
 from renderer.image_render_surface import ImageRenderSurface
 import logging
 import logging.handlers
-
-import tkinter as tk
 
 from data.data_source_nhl import DataSourceNhl
 
@@ -41,11 +39,14 @@ args = args()
 # Check for led configuration arguments
 matrixOptions = led_matrix_options(args)
 
-handler = logging.handlers.RotatingFileHandler('nhl-led-scoreboard.log', maxBytes=10485760, backupCount=50)
+LOG_DIR = 'log'
+os.makedirs(LOG_DIR, exist_ok=True)
+handler = logging.handlers.RotatingFileHandler(os.path.join(LOG_DIR, 'nhl-led-scoreboard.log'),
+                                               maxBytes=10485760, backupCount=50)
 
 logging.basicConfig(level=logging.INFO,
                     format='%(asctime)s %(levelname)-8s %(message)s',
-                    datefmt='%Y-%m-%d %H:%M:%S',
+                    datefmt='%Y%m%d %H:%M:%S',
                     handlers=[handler])
 
 
@@ -78,6 +79,10 @@ nhl_data_source = DataSourceNhl(config)
 
 
 if config.debug_output:
+    # Imported only here: tkinter and PIL.ImageTk are not installed on the Pi.
+    import tkinter as tk
+    from renderer.tkinter_render_surface import TkInterRenderSurface
+
     main = tk.Tk()
     main.title('NHL Scoreboard')  # sets window title
     main.geometry('512x256')  # sets default window size (pixels)
@@ -90,7 +95,11 @@ if config.debug_output:
     #imageRenderSurface = ImageRenderSurface(config.image_output_file)
     #MainRenderer(imageRenderSurface, config).render()
 else:
-    matrixRenderSurface = MatrixRenderSurface(matrixOptions)
-    MainRenderer(matrixRenderSurface, config).render()
+    try:
+        matrixRenderSurface = MatrixRenderSurface(matrixOptions)
+        MainRenderer(matrixRenderSurface, config).render()
+    except Exception:
+        logging.exception("Fatal error in program execution")
+        raise
 
 

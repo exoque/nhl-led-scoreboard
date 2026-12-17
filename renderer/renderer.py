@@ -71,7 +71,13 @@ class Renderer(ABC):
                             align="center")
 
     def _get_text_length(self, font, text):
-        return self.__get_font(font).getbbox(strip_accents(str(text)))[2]
+        font = self.__get_font(font)
+        text = strip_accents(str(text))
+        # getbbox exists from Pillow 8 on. The Pi runs Raspbian Buster's
+        # Pillow 5.4, which only has getsize.
+        if hasattr(font, 'getbbox'):
+            return font.getbbox(text)[2]
+        return font.getsize(text)[0]
 
     def _get_center(self):
         return self._get_screen_width() / 2

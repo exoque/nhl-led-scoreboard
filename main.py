@@ -33,7 +33,7 @@ class DataThread(threading.Thread):
 
 
 SCRIPT_NAME = "NHL Scoreboard"
-SCRIPT_VERSION = "0.1.0"
+SCRIPT_VERSION = "0.2.0"
 
 # Get supplied command line arguments
 args = args()

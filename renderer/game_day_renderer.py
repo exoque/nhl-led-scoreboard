@@ -1,4 +1,4 @@
-from datetime import datetime
+from datetime import date
 from calendar import month_abbr
 
 from PIL import Image
@@ -88,7 +88,8 @@ class GameDayRenderer(RotateScreenRenderer):
         return '{} {}'.format(month_abbr[game_date.month], game_date.day)
 
     def __get_date_string(self, game_date):
-        return "TODAY" if game_date == datetime.today().date() else self.__format_game_date(game_date)
+        # game_date is a local datetime; compare its calendar day with today's.
+        return "TODAY" if game_date.date() == date.today() else self.__format_game_date(game_date)
 
     def __draw_team_logo(self, image, team_type, team_id):
         if not str(team_id) in self.config.screen_config.team_logos_pos:

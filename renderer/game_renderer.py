@@ -1,6 +1,6 @@
 import logging
 from calendar import month_abbr
-from datetime import datetime
+from datetime import date
 
 from renderer.renderer import Renderer
 from renderer.scrolling_text_renderer import ScrollingTextRenderer
@@ -22,8 +22,9 @@ class GameRenderer(Renderer):
         game = self.__get_game()
         if game is None:
             return 'off_day'
+        # Today's date is part of the key because pregame screens say "TODAY".
         return (game.key, game.game_status, game.game_date, game.game_time,
-                game.period, game.time, game.home_score, game.away_score)
+                game.period, game.time, game.home_score, game.away_score, date.today())
 
     def _do_render(self, image, draw, frame_time):
         self._render_graphical_version(self.__get_game(), image, draw)
@@ -102,7 +103,8 @@ class GameRenderer(Renderer):
         return '{} {}'.format(month_abbr[game_date.month], game_date.day)
 
     def __get_date_string(self, game_date):
-        return "TODAY" if game_date == datetime.today().date() else self.__format_game_date(game_date)
+        # game_date is a local datetime; compare its calendar day with today's.
+        return "TODAY" if game_date.date() == date.today() else self.__format_game_date(game_date)
 
     @staticmethod
     def __is_pregame(data):

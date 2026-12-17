@@ -1,22 +1,51 @@
-from PIL import Image, ImageFont, ImageDraw, ImageSequence
-import time
-import logging
+from PIL import Image, ImageSequence
 
 from renderer.renderer import Renderer
 
 
 class AnimationRenderer(Renderer):
+    """Plays an animated GIF without blocking the render loop.
+
+    All frames are decoded once, up front. Each call to render() shows the
+    frame that belongs to the time elapsed since restart(); the animation loops.
+    """
     KEY_ANIMATION_RENDERER = 'animation_renderer'
+
+    # Used for GIF frames that carry no duration of their own.
+    DEFAULT_FRAME_DURATION = 0.1
 
     def __init__(self, config, render_surface, image_path):
         super().__init__(config, render_surface)
-        self.image_path = image_path
+        self.frames, self.frame_durations = self._load_frames(image_path)
+        self.total_duration = sum(self.frame_durations)
+        self.start_time = None
+
+    def restart(self):
+        """Start the animation from its first frame on the next render."""
+        self.start_time = None
 
     def _do_render(self, image, draw, frame_time):
-        animation = Image.open(self.image_path)
-        frame_duration = animation.info['duration'] / float(1000)
+        if self.start_time is None:
+            self.start_time = frame_time
 
-        for frame in ImageSequence.Iterator(animation):
-            logging.debug("Rendering animation frame, duration %s s", frame_duration)
-            self.render_surface.render(frame.convert("RGB"))
-            time.sleep(frame_duration)
+        image.paste(self.frames[self._frame_index(frame_time)])
+        self._refresh_screen(image)
+
+    def _frame_index(self, frame_time):
+        elapsed = (frame_time - self.start_time) % self.total_duration
+        for index, duration in enumerate(self.frame_durations):
+            if elapsed < duration:
+                return index
+            elapsed -= duration
+        return len(self.frames) - 1
+
+    @classmethod
+    def _load_frames(cls, image_path):
+        frames = []
+        durations = []
+        with Image.open(image_path) as animation:
+            for frame in ImageSequence.Iterator(animation):
+                frames.append(frame.convert('RGB'))
+                duration_ms = frame.info.get('duration')
+                durations.append(duration_ms / 1000 if duration_ms else cls.DEFAULT_FRAME_DURATION)
+        return frames, durations

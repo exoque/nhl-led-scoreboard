@@ -32,6 +32,9 @@ class RenderState(Enum):
 
 
 class ScreenController:
+    # Seconds each step of the goal sequence stays on screen.
+    STATE_DISPLAY_TIME = 5
+
     def __init__(self, config, render_surface, data_source, data, renderers):
         self.config = config
         self.render_surface = render_surface
@@ -145,7 +148,7 @@ class ScreenController:
             logging.debug("Taking next event from queue")
             game, state = self.event_queue.get()
             self.priority_game = game
-            self.render_state = state
+            self.__enter_state(state)
         elif self.start_time is None or self.display_time <= time.time() - self.start_time:
             logging.debug("Rotating to next game")
             self.current_game = self.data.get_next_item_to_display()
@@ -168,7 +171,7 @@ class ScreenController:
         elif self.render_state == RenderState.Reset:
             self.priority_game = None
             self.start_time = time.time()
-            self.render_state = RenderState.Game
+            self.__enter_state(RenderState.Game)
             self.render_game()
         else:
             self.render_game()
@@ -183,30 +186,26 @@ class ScreenController:
         logging.debug("Rendering goal with state %s", self.render_state)
 
         if self.render_state == RenderState.Goal_Light:
-            renderer = self.renderers[AnimationRenderer.KEY_ANIMATION_RENDERER]
-            renderer.update_data(self.priority_game)
-            renderer.render(self.image, self.frame_time)
+            self.renderers[AnimationRenderer.KEY_ANIMATION_RENDERER].render(self.image, self.frame_time)
 
             if self.__should_move_to_next_state():
-                self.render_state = RenderState.Goal_Scorer
+                self.__enter_state(RenderState.Goal_Scorer)
         elif self.render_state == RenderState.Goal_Scorer:
-            renderer = self.renderers[BoxscoreRenderer.KEY_BOXSCORE_RENDERER]
-            renderer.update_data(self.priority_game)
-            renderer.render(self.image, self.frame_time)
+            self.renderers[BoxscoreRenderer.KEY_BOXSCORE_RENDERER].render(self.image, self.frame_time)
 
             if self.__should_move_to_next_state():
-                self.render_state = RenderState.Goal_Result
+                self.__enter_state(RenderState.Goal_Result)
         elif self.render_state == RenderState.Goal_Result:
             renderer = self.renderers[GameRenderer.KEY_GAME_RENDERER]
             renderer.update_data(self.priority_game)
             renderer.render(self.image, self.frame_time)
 
             if self.__should_move_to_next_state():
-                self.render_state = RenderState.Goal_Reset
+                self.__enter_state(RenderState.Goal_Reset)
         elif self.render_state == RenderState.Goal_Reset:
             self.priority_game = None
             self.start_time = time.time()
-            self.render_state = RenderState.Game
+            self.__enter_state(RenderState.Game)
 
     def render_period_end(self):
         # Show boxscore for period
@@ -215,11 +214,11 @@ class ScreenController:
         renderer = self.renderers[BoxscoreRenderer.KEY_BOXSCORE_RENDERER]
         if self.render_state == RenderState.Period_End_Start:
             renderer.update_data(self.priority_game)
-            self.render_state = RenderState.Period_End
+            self.__enter_state(RenderState.Period_End)
         renderer.render(self.image, self.frame_time)
 
         if renderer.all_items_shown():
-            self.render_state = RenderState.Reset
+            self.__enter_state(RenderState.Reset)
 
     def render_game_end(self):
         # Show boxscore for game
@@ -228,18 +227,28 @@ class ScreenController:
         renderer = self.renderers[BoxscoreRenderer.KEY_BOXSCORE_RENDERER]
         if self.render_state == RenderState.Game_End_Start:
             renderer.update_data(self.priority_game)
-            self.render_state = RenderState.Game_End
+            self.__enter_state(RenderState.Game_End)
         renderer.render(self.image, self.frame_time)
 
         if renderer.all_items_shown():
-            self.render_state = RenderState.Reset
+            self.__enter_state(RenderState.Reset)
+
+    def __enter_state(self, state):
+        """Switch to a new render state and prepare its renderer once.
+
+        Renderers keep their own timing (animation frame, boxscore page), so
+        they are handed their data when the state starts, not on every frame.
+        """
+        self.render_state = state
+        self.state_start_time = time.time()
+
+        if state == RenderState.Goal_Light:
+            self.renderers[AnimationRenderer.KEY_ANIMATION_RENDERER].restart()
+        elif state == RenderState.Goal_Scorer:
+            self.renderers[BoxscoreRenderer.KEY_BOXSCORE_RENDERER].update_data(self.priority_game)
 
     def __should_move_to_next_state(self):
-        if time.time() - self.state_start_time > 5:
-            self.state_start_time = time.time()
-            return True
-
-        return False
+        return time.time() - self.state_start_time > self.STATE_DISPLAY_TIME
 
     def init_image(self):
         self.image = Image.new('RGB', (self.width, self.height))

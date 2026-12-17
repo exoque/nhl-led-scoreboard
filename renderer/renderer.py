@@ -1,9 +1,16 @@
+import unicodedata
 from abc import ABC, abstractmethod
 from math import floor
 
 from PIL import ImageFont, ImageDraw
 
 from utils import center_text, right_text
+
+
+def strip_accents(text):
+    """'Lafrenière' -> 'Lafreniere'. The pixel fonts have no accented letters."""
+    decomposed = unicodedata.normalize('NFKD', text)
+    return ''.join(char for char in decomposed if not unicodedata.combining(char))
 
 
 class Renderer(ABC):
@@ -59,12 +66,12 @@ class Renderer(ABC):
         self._render_text(draw, text, x, y, font)
 
     def _render_text(self, draw, text, x, y, font=None):
-        draw.multiline_text((x, y), str(text), fill=self.text_color,
+        draw.multiline_text((x, y), strip_accents(str(text)), fill=self.text_color,
                             font=self.__get_font(font),
                             align="center")
 
     def _get_text_length(self, font, text):
-        return self.__get_font(font).getbbox(str(text))[2]
+        return self.__get_font(font).getbbox(strip_accents(str(text)))[2]
 
     def _get_center(self):
         return self._get_screen_width() / 2

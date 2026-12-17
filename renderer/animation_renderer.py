@@ -17,6 +17,6 @@ class AnimationRenderer(Renderer):
         frame_duration = animation.info['duration'] / float(1000)
 
         for frame in ImageSequence.Iterator(animation):
-            logging.info("rendering frame, frame time {}, duration {}.".format(animation.info['duration'], frame_duration))
+            logging.debug("Rendering animation frame, duration %s s", frame_duration)
             self.render_surface.render(frame.convert("RGB"))
             time.sleep(frame_duration)

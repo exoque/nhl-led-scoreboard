@@ -58,16 +58,16 @@ class DataSourceNhl(DataSource):
         return self.KEY_GAME_INFO, game
 
     def load_day_schedule(self, date):
-        logging.info("load_day_schedule for date %s", date)
+        logging.debug("load_day_schedule for date %s", date)
         converted_date = datetime.datetime.strptime(date, '%Y-%m-%d')
         url = '{0}score/{1}'.format(self.url, converted_date.strftime('%Y-%m-%d'))
-        logging.info("calling url %s", url)
+        logging.debug("calling url %s", url)
         result = self._execute_request(url)
 
         if result is None or 'games' not in result or len(result['games']) == 0:
             return self.KEY_GAMES, None
 
-        logging.info("going to build games")
+        logging.debug("going to build games")
         games = self._build_games(result['games'])
         self._update_time()
         return self.KEY_GAMES, games

@@ -72,16 +72,16 @@ class ScreenController:
             time.sleep(self.config.sleep_time)
 
     def update_data(self):
-        logging.info("Entered update_data, time: %d", self.frame_time)
+        logging.debug("Entered update_data, time: %d", self.frame_time)
         today = parse_today(self.config)
         current_date = self.config.data_needed[DataSource.KEY_GAMES]['date'] if DataSource.KEY_GAMES in self.config.data_needed and 'date' in self.config.data_needed[DataSource.KEY_GAMES] else None
         if today != current_date:
             self.data.reset()
             self.config.data_needed[DataSource.KEY_GAMES]['date'] = today
 
-        logging.info("Updating data, time: %d", self.frame_time)
+        logging.debug("Updating data, time: %d", self.frame_time)
         api_data = self.data_source.update_data(self.config.data_needed)
-        logging.info("Updated data, time: %d", self.frame_time)
+        logging.debug("Updated data, time: %d", self.frame_time)
 
         if api_data[DataSource.KEY_GAMES] is None:
             return
@@ -138,35 +138,25 @@ class ScreenController:
                         logging.info("GAME_END")
                         self.event_queue.put((self.data.games[game.key], RenderState.Game_End_Start))
 
-                logging.info("EVENT QUEUE: ")
-                self.queue_to_list(self.event_queue)
-
-    def queue_to_list(self, q):
-        """ Dump a Queue to a list """
-        logging.info(list(q.queue))
+                logging.debug("Event queue: %s", self.event_queue.queue)
 
     def render(self):
-
-        logging.info("EVENT QUEUE IN RENDER: ")
-        logging.info("Empty: " + str(self.event_queue.empty()))
-        self.queue_to_list(self.event_queue)
+        logging.debug("Event queue in render: %s", self.event_queue.queue)
 
         if self.priority_game is not None and self.priority_game != 0:
             self.start_time = time.time()
-            logging.info("First if")
+            logging.debug("Showing priority game")
         elif not self.event_queue.empty():
-            logging.info("second if")
+            logging.debug("Taking next event from queue")
             game, state = self.event_queue.get()
             self.priority_game = game
             self.render_state = state
         elif self.start_time is None or self.display_time <= time.time() - self.start_time:
-            logging.info("third if")
+            logging.debug("Rotating to next game")
             self.current_game = self.data.get_next_item_to_display()
             self.start_time = time.time()
-        else:
-            logging.info("Else")
 
-        logging.info("Render State is: " + str(self.render_state))
+        logging.debug("Render state: %s", self.render_state)
         #logging.info("current game: %d, priority game: %d", self.current_game.game.key if self.current_game is not None else 0, self.priority_game.game.key if self.priority_game is not None else 0)
 
         if self.render_state == RenderState.Goal_Light\
@@ -195,7 +185,7 @@ class ScreenController:
 
     def render_goal(self):
 
-        logging.info("Rendering goal with state %s", self.render_state)
+        logging.debug("Rendering goal with state %s", self.render_state)
 
         if self.render_state == RenderState.Goal_Light:
             renderer = self.renderers[AnimationRenderer.KEY_ANIMATION_RENDERER]
@@ -225,7 +215,7 @@ class ScreenController:
 
     def render_period_end(self):
         # Show boxscore for period
-        logging.info("Rendering period end")
+        logging.debug("Rendering period end")
 
         renderer = self.renderers[BoxscoreRenderer.KEY_BOXSCORE_RENDERER]
         if self.render_state == RenderState.Period_End_Start:
@@ -238,7 +228,7 @@ class ScreenController:
 
     def render_game_end(self):
         # Show boxscore for game
-        logging.info("Rendering game end")
+        logging.debug("Rendering game end")
 
         renderer = self.renderers[BoxscoreRenderer.KEY_BOXSCORE_RENDERER]
         if self.render_state == RenderState.Game_End_Start:

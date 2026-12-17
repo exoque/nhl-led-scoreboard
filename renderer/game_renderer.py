@@ -3,11 +3,10 @@ import time
 from calendar import month_abbr
 from datetime import datetime
 
-from PIL import Image
-
 from data.data_source import DataSource
 from renderer.renderer import Renderer
 from renderer.scrolling_text_renderer import ScrollingTextRenderer
+from renderer.team_logos import TeamLogos
 from utils import convert_time
 
 
@@ -19,6 +18,7 @@ class GameRenderer(Renderer):
         self.scrolling_renderer = ScrollingTextRenderer(self.data, self.config, self.render_surface, scroll_speed=10, text_y_pos_init=26)
         self.current_item = -1
         self.teams = teams
+        self.logos = TeamLogos()
 
     def _do_render(self, image, draw, frame_time):
 
@@ -66,9 +66,9 @@ class GameRenderer(Renderer):
             return
 
         team_logo_pos = custom_logo_pos if custom_logo_pos is not None else self.config.screen_config.team_logos_pos[str(team_id)][team_type]
-        team_logo = Image.open('logos/{}.png'.format(self.teams[team_id].abbreviation))
+        team_logo = self.logos.get(self.teams[team_id].abbreviation)
         y_pos = team_logo_pos["y"] if self.is_finished() else team_logo_pos["y"] - 6
-        image.paste(team_logo.convert("RGB"), (team_logo_pos["x"], y_pos))
+        image.paste(team_logo, (team_logo_pos["x"], y_pos))
 
     def __draw_team_logos(self, image, home_team_id, away_team_id):
         self.__draw_team_logo(image, 'home', home_team_id)

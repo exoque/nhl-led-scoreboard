@@ -4,13 +4,12 @@ from queue import Queue
 
 from PIL import Image
 
-from data.data_source import DataSource
+from data.data_updater import DataUpdater
 from data.game import GameStateChange
 from renderer.animation_renderer import AnimationRenderer
 from renderer.boxscore_renderer import BoxscoreRenderer
 from renderer.game_renderer import GameRenderer
 from renderer.screen_config import ScreenConfig
-from utils import parse_today
 
 import logging
 
@@ -52,7 +51,10 @@ class ScreenController:
         # None if the last frame must be redrawn regardless.
         self.screen_key = None
         self.screen_renderer = None
-        self.config.data_needed = {}
+        self.data_updater = DataUpdater(data_source, config)
+        # Date of the schedule currently held in self.data; None before the
+        # first fetch.
+        self.games_date = None
         self.display_time = 5
         self.start_time = None
         self.current_game = None
@@ -62,83 +64,73 @@ class ScreenController:
         self.event_queue = Queue()
 
     def run(self):
-        self.config.data_needed = {DataSource.KEY_GAMES: {}, DataSource.KEY_GAME_STATS_UPDATE: {}, DataSource.KEY_GAME_INFO: {},
-                       DataSource.KEY_GAME_STATS: {}}
+        self.data_updater.start()
 
         while True:
             self.frame_time = time.time()
+            self.__apply_data_update()
 
-            if self.data_source.must_update(self.frame_time):
-                self.update_data()
+            # Nothing to show until the first schedule fetch has finished.
+            if self.games_date is not None:
+                self.render()
 
-            self.render()
             time.sleep(self.__frame_interval())
 
-    def update_data(self):
-        logging.debug("Entered update_data, time: %d", self.frame_time)
-        today = parse_today(self.config)
-        current_date = self.config.data_needed[DataSource.KEY_GAMES]['date'] if DataSource.KEY_GAMES in self.config.data_needed and 'date' in self.config.data_needed[DataSource.KEY_GAMES] else None
-        if today != current_date:
-            self.data.reset()
-            self.config.data_needed[DataSource.KEY_GAMES]['date'] = today
-
-        logging.debug("Updating data, time: %d", self.frame_time)
-        api_data = self.data_source.update_data(self.config.data_needed)
-        logging.debug("Updated data, time: %d", self.frame_time)
-
-        if api_data[DataSource.KEY_GAMES] is None:
+    def __apply_data_update(self):
+        """Take the newest schedule from the data updater and react to changes."""
+        update = self.data_updater.take_update()
+        if update is None:
             return
 
-        for game in api_data[DataSource.KEY_GAMES]:
+        if update.date != self.games_date:
+            self.data.reset()
+            self.games_date = update.date
+
+        if update.games is None:
+            return
+
+        if self.current_game is None:
+            # Show the first game right away instead of waiting for the rotation.
+            self.start_time = None
+
+        for game in update.games:
             if 2 < game.game_status < 7 or game.key not in self.data.games:
-                # The day schedule already holds everything we need for each
-                # game, so no extra per-game request is made here.
-                state_change = self.data.update_game(game.key, game, {})
-                if GameStateChange.HOME_TEAM_SCORED in state_change \
-                        or GameStateChange.AWAY_TEAM_SCORED in state_change \
-                        or GameStateChange.PERIOD_END in state_change \
-                        or GameStateChange.GAME_END in state_change:
+                self.__apply_game(game)
 
-                    logging.info("GameStateChange %d for game %s", state_change, game.key)
-#
-#
- #                   self.config.data_needed[DataSource.KEY_GAME_STATS_UPDATE]['key'] = game.key
- #                   updated_data = self.data_source.load_game_stats_update(self.config.data_needed[DataSource.KEY_GAME_STATS_UPDATE]['key'],
- #                                                              self.config.data_needed[DataSource.KEY_GAME_STATS_UPDATE]['timestamp'] if 'timestamp' in self.config.data_needed[DataSource.KEY_GAME_STATS_UPDATE] else 0)
-#
-#                    self.api_data[updated_data[0]] = updated_data[1]
+        logging.debug("Event queue: %s", self.event_queue.queue)
 
-                    self.config.data_needed[DataSource.KEY_GAME_STATS]['key'] = game.key
-                    logging.info("Need data for game key %s", game.key)
-                    updated_data = self.data_source.load_game_stats(self.config.data_needed[DataSource.KEY_GAME_STATS]['key'])
+    def __apply_game(self, game):
+        state_change = self.data.update_game(game.key, game, {})
+        if not (GameStateChange.HOME_TEAM_SCORED in state_change
+                or GameStateChange.AWAY_TEAM_SCORED in state_change
+                or GameStateChange.PERIOD_END in state_change
+                or GameStateChange.GAME_END in state_change):
+            return
 
-                    logging.info(updated_data)
-                    if updated_data is None:
-                        logging.info("updated_data is None")
-                        continue
-                    elif len(updated_data) > 0:
-                        if updated_data[1] is not None and len(updated_data[1]) > 0:
-                            logging.info(updated_data[1][-1])
-                        else:
-                            logging.info("updated_data[1] is None or len = 0")
-                            continue
-                    else:
-                        continue
+        logging.info("GameStateChange %d for game %s", state_change, game.key)
 
-                    #self.priority_game = self.data.games[game.key]
-                    self.data.update_events(game.key, [updated_data[1][-1]])
-                    #self.render_state = RenderState.Goal_Light
-                    if GameStateChange.HOME_TEAM_SCORED in state_change or GameStateChange.AWAY_TEAM_SCORED in state_change:
-                        logging.info("HOME_TEAM_SCORED or AWAY_TEAM_SCORED")
-                        self.event_queue.put((self.data.games[game.key], RenderState.Goal_Light))
-                    if GameStateChange.PERIOD_END in state_change:
-                        logging.info("PERIOD_END")
-                        self.event_queue.put((self.data.games[game.key], RenderState.Period_End_Start))
-                    if GameStateChange.GAME_END in state_change:
-                        logging.info("GAME_END")
-                        self.event_queue.put((self.data.games[game.key], RenderState.Game_End_Start))
+        # load_game_stats is a stub without any network access at the moment.
+        # If it makes a request again, move the call into DataUpdater so the
+        # render loop never waits for the network.
+        logging.info("Need data for game key %s", game.key)
+        updated_data = self.data_source.load_game_stats(game.key)
+        logging.info(updated_data)
+        if updated_data is None or not updated_data[1]:
+            logging.info("No game stats for game %s", game.key)
+            return
+        logging.info(updated_data[1][-1])
 
-                logging.debug("Event queue: %s", self.event_queue.queue)
+        self.data.update_events(game.key, [updated_data[1][-1]])
+        data_game = self.data.games[game.key]
+        if GameStateChange.HOME_TEAM_SCORED in state_change or GameStateChange.AWAY_TEAM_SCORED in state_change:
+            logging.info("HOME_TEAM_SCORED or AWAY_TEAM_SCORED")
+            self.event_queue.put((data_game, RenderState.Goal_Light))
+        if GameStateChange.PERIOD_END in state_change:
+            logging.info("PERIOD_END")
+            self.event_queue.put((data_game, RenderState.Period_End_Start))
+        if GameStateChange.GAME_END in state_change:
+            logging.info("GAME_END")
+            self.event_queue.put((data_game, RenderState.Game_End_Start))
 
     def render(self):
         logging.debug("Event queue in render: %s", self.event_queue.queue)

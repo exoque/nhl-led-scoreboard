@@ -159,7 +159,7 @@
 #define CYTHON_FAST_PYCCALL  (CYTHON_FAST_PYCALL && PY_VERSION_HEX >= 0x030600B1)
 #endif
 #if CYTHON_USE_PYLONG_INTERNALS
-  #include "longintrepr.h"
+  #include "cpython/longintrepr.h"
   #undef SHIFT
   #undef BASE
   #undef MASK
@@ -10280,7 +10280,7 @@ bad:
     if (likely(PyLong_Check(x))) {
         if (is_unsigned) {
 #if CYTHON_USE_PYLONG_INTERNALS
-            const digit* digits = ((PyLongObject*)x)->ob_digit;
+            const digit* digits = ((PyLongObject*)x)->long_value.ob_digit;
             switch (Py_SIZE(x)) {
                 case  0: return (int) 0;
                 case  1: __PYX_VERIFY_RETURN_INT(int, digit, digits[0])
@@ -10335,7 +10335,7 @@ bad:
             }
         } else {
 #if CYTHON_USE_PYLONG_INTERNALS
-            const digit* digits = ((PyLongObject*)x)->ob_digit;
+            const digit* digits = ((PyLongObject*)x)->long_value.ob_digit;
             switch (Py_SIZE(x)) {
                 case  0: return (int) 0;
                 case -1: __PYX_VERIFY_RETURN_INT(int, sdigit, (sdigit) (-(sdigit)digits[0]))
@@ -10469,7 +10469,7 @@ raise_neg_overflow:
     if (likely(PyLong_Check(x))) {
         if (is_unsigned) {
 #if CYTHON_USE_PYLONG_INTERNALS
-            const digit* digits = ((PyLongObject*)x)->ob_digit;
+            const digit* digits = ((PyLongObject*)x)->long_value.ob_digit;
             switch (Py_SIZE(x)) {
                 case  0: return (uint8_t) 0;
                 case  1: __PYX_VERIFY_RETURN_INT(uint8_t, digit, digits[0])
@@ -10524,7 +10524,7 @@ raise_neg_overflow:
             }
         } else {
 #if CYTHON_USE_PYLONG_INTERNALS
-            const digit* digits = ((PyLongObject*)x)->ob_digit;
+            const digit* digits = ((PyLongObject*)x)->long_value.ob_digit;
             switch (Py_SIZE(x)) {
                 case  0: return (uint8_t) 0;
                 case -1: __PYX_VERIFY_RETURN_INT(uint8_t, sdigit, (sdigit) (-(sdigit)digits[0]))
@@ -10658,7 +10658,7 @@ raise_neg_overflow:
     if (likely(PyLong_Check(x))) {
         if (is_unsigned) {
 #if CYTHON_USE_PYLONG_INTERNALS
-            const digit* digits = ((PyLongObject*)x)->ob_digit;
+            const digit* digits = ((PyLongObject*)x)->long_value.ob_digit;
             switch (Py_SIZE(x)) {
                 case  0: return (uint32_t) 0;
                 case  1: __PYX_VERIFY_RETURN_INT(uint32_t, digit, digits[0])
@@ -10713,7 +10713,7 @@ raise_neg_overflow:
             }
         } else {
 #if CYTHON_USE_PYLONG_INTERNALS
-            const digit* digits = ((PyLongObject*)x)->ob_digit;
+            const digit* digits = ((PyLongObject*)x)->long_value.ob_digit;
             switch (Py_SIZE(x)) {
                 case  0: return (uint32_t) 0;
                 case -1: __PYX_VERIFY_RETURN_INT(uint32_t, sdigit, (sdigit) (-(sdigit)digits[0]))
@@ -10847,7 +10847,7 @@ raise_neg_overflow:
     if (likely(PyLong_Check(x))) {
         if (is_unsigned) {
 #if CYTHON_USE_PYLONG_INTERNALS
-            const digit* digits = ((PyLongObject*)x)->ob_digit;
+            const digit* digits = ((PyLongObject*)x)->long_value.ob_digit;
             switch (Py_SIZE(x)) {
                 case  0: return (long) 0;
                 case  1: __PYX_VERIFY_RETURN_INT(long, digit, digits[0])
@@ -10902,7 +10902,7 @@ raise_neg_overflow:
             }
         } else {
 #if CYTHON_USE_PYLONG_INTERNALS
-            const digit* digits = ((PyLongObject*)x)->ob_digit;
+            const digit* digits = ((PyLongObject*)x)->long_value.ob_digit;
             switch (Py_SIZE(x)) {
                 case  0: return (long) 0;
                 case -1: __PYX_VERIFY_RETURN_INT(long, sdigit, (sdigit) (-(sdigit)digits[0]))
@@ -11036,7 +11036,7 @@ raise_neg_overflow:
     if (likely(PyLong_Check(x))) {
         if (is_unsigned) {
 #if CYTHON_USE_PYLONG_INTERNALS
-            const digit* digits = ((PyLongObject*)x)->ob_digit;
+            const digit* digits = ((PyLongObject*)x)->long_value.ob_digit;
             switch (Py_SIZE(x)) {
                 case  0: return (size_t) 0;
                 case  1: __PYX_VERIFY_RETURN_INT(size_t, digit, digits[0])
@@ -11091,7 +11091,7 @@ raise_neg_overflow:
             }
         } else {
 #if CYTHON_USE_PYLONG_INTERNALS
-            const digit* digits = ((PyLongObject*)x)->ob_digit;
+            const digit* digits = ((PyLongObject*)x)->long_value.ob_digit;
             switch (Py_SIZE(x)) {
                 case  0: return (size_t) 0;
                 case -1: __PYX_VERIFY_RETURN_INT(size_t, sdigit, (sdigit) (-(sdigit)digits[0]))
@@ -11388,7 +11388,7 @@ static CYTHON_INLINE Py_ssize_t __Pyx_PyIndex_AsSsize_t(PyObject* b) {
 #endif
   if (likely(PyLong_CheckExact(b))) {
     #if CYTHON_USE_PYLONG_INTERNALS
-    const digit* digits = ((PyLongObject*)b)->ob_digit;
+    const digit* digits = ((PyLongObject*)b)->long_value.ob_digit;
     const Py_ssize_t size = Py_SIZE(b);
     if (likely(__Pyx_sst_abs(size) <= 1)) {
         ival = likely(size) ? digits[0] : 0;

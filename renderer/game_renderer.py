@@ -112,7 +112,9 @@ class GameRenderer(Renderer):
             period = data.period
 
             # Only show the period if the game ended in Overtime "OT" or Shootouts "SO"
-            if period == "OT" or period == "SO":
+            if self.__is_final_game(data):
+                time_period = "FINAL"
+            elif period == "OT" or period == "SO":
                 time_period = period
             else:
                 time_period = data.time

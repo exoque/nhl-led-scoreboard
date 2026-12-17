@@ -9,7 +9,7 @@ from data.event import EventGoals, EventPlayer, Event, EventResult, EventAbout
 from data.goal import Goal
 from data.team import Team
 from data.game import Game, GameTeam, GameTeamLeagueRecord, GameTeamShootoutInfo, GameTeamStats
-from utils import convert_time
+from utils import convert_time, parse_today_date
 import logging
 
 
@@ -39,7 +39,7 @@ class DataSourceNhl(DataSource):
         return self.KEY_TEAMS, teams
 
     def load_game_info(self, key):
-        url = '{0}score/{1}'.format(self.url, datetime.date.today().strftime('%Y-%m-%d'))
+        url = '{0}score/{1}'.format(self.url, parse_today_date(self.config).strftime('%Y-%m-%d'))
         result = self._execute_request(url)
 
         if result is None or 'games' not in result or len(result['games']) == 0:
@@ -52,25 +52,36 @@ class DataSourceNhl(DataSource):
                 game = g
                 break
 
-        game = self._build_game(game)
-        self._update_time()
+        if game is not None:
+            game = self._build_game(game)
+            self._update_time()
         return self.KEY_GAME_INFO, game
 
     def load_day_schedule(self, date):
+        logging.info("load_day_schedule for date %s", date)
         converted_date = datetime.datetime.strptime(date, '%Y-%m-%d')
         url = '{0}score/{1}'.format(self.url, converted_date.strftime('%Y-%m-%d'))
+        logging.info("calling url %s", url)
         result = self._execute_request(url)
 
         if result is None or 'games' not in result or len(result['games']) == 0:
             return self.KEY_GAMES, None
 
+        logging.info("going to build games")
         games = self._build_games(result['games'])
         self._update_time()
         return self.KEY_GAMES, games
 
     def load_game_stats(self, key):
+        # stub
+        goals = []
+        self._update_time()
+        return self.KEY_GAME_STATS, goals
+
+    def load_game_stats_old(self, key):
         url = '{0}game/{1}/feed/live'.format(self.url, key)
         result = self._execute_request(url)
+        logging.info("load_game_stats for %s, result %s", url, result)
 
         if result is None or 'liveData' not in result or len(result['liveData']) == 0:
             return self.KEY_GAME_STATS, None
@@ -233,34 +244,36 @@ class DataSourceNhl(DataSource):
     @staticmethod
     def _build_goal(event):
         logging.debug(event)
-        players = event['players']
-        time = event['about']['periodTime']
-        team = event['team']['id']
-        kind = event['result']['secondaryType'] if 'secondaryType' in event['result'] else None
-        strength = event['result']['strength']['code']
+        #players = event['players']
+        time = event['timeInPeriod']
+        team = event['teamAbbrev']
+        #kind = event['result']['secondaryType'] if 'secondaryType' in event['result'] else None
+        strength = event['strength']
         scorer = None
         assist1 = None
         assist2 = None
         goalie = None
 
-        for player in players:
-            parsed_player = DataSourceNhl._parse_player(player)
+        scorer = DataSourceNhl._build_player(event)
+        if 'assists' in event:
+            if len(event['assists']) > 0:
+                assist1 = DataSourceNhl._build_player(event['assists'][0])
+            if len(event['assists']) > 1:
+                assist2 = DataSourceNhl._build_player(event['assists'][1])
 
-            if parsed_player.player_type == 'Scorer':
-                scorer = parsed_player
-            elif parsed_player.player_type == 'Goalie':
-                goalie = parsed_player
-            elif parsed_player.player_type == 'Assist':
-                if assist1 is None:
-                    assist1 = parsed_player
-                else:
-                    assist2 = parsed_player
+        return Goal(time, team, None, strength, scorer, assist1, assist2, goalie, DataSourceNhl._build_result(event))
 
-        return Goal(time, team, kind, strength, scorer, assist1, assist2, goalie, DataSourceNhl._build_result(event['about']['goals']))
+    @staticmethod
+    def _build_player(player):
+        return EventPlayer(player['playerId'],
+                           player['name']['default'],
+                           None,
+                           None,
+                           None)
 
     @staticmethod
     def _build_result(res):
-        return EventGoals(res['home'], res['away'])
+        return EventGoals(res['homeScore'], res['awayScore'])
 
     def _build_games(self, games):
         game_list = []
@@ -273,6 +286,7 @@ class DataSourceNhl(DataSource):
     def _build_game(self, game):
         period = None
         game_time = None
+        goals = []
 
         if 'linescore' in game:
             linescore = game['linescore']
@@ -288,6 +302,12 @@ class DataSourceNhl(DataSource):
         h_team = self.__build_game_team(game, 'homeTeam')
         a_team = self.__build_game_team(game, 'awayTeam')
 
+        goals = []
+
+        if 'goals' in game:
+            for goal in game['goals']:
+                goals.append(self._build_goal(goal))
+
         return Game(game['id'],
                     period,
                     game_time,
@@ -299,7 +319,8 @@ class DataSourceNhl(DataSource):
                     game['startTimeUTC'],
                     convert_time(game['startTimeUTC']).strftime("%I:%M"),
                     h_team,
-                    a_team)
+                    a_team,
+                    goals)
 
     #See bottom of game_renderer for codes
     @staticmethod

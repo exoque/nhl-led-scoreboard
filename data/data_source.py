@@ -28,6 +28,7 @@ class DataSource(ABC):
             updated_data = self.load_teams()
             self.data[updated_data[0]] = updated_data[1]
         if self.KEY_GAMES in data_needed and len(data_needed[self.KEY_GAMES]) > 0:
+            logging.info("Updating games for date %s", data_needed[self.KEY_GAMES]['date'])
             updated_data = self.load_day_schedule(data_needed[self.KEY_GAMES]['date'])
             self.data[updated_data[0]] = updated_data[1]
         if self.KEY_GAME_INFO in data_needed and len(data_needed[self.KEY_GAME_INFO]) > 0:

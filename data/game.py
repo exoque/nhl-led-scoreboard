@@ -15,7 +15,7 @@ class GameStateChange(IntFlag):
 
 class Game:
 
-    def __init__(self, key, period, time, home_team_id, home_score, away_team_id, away_score, game_status, game_date, game_time, home_team, away_team):
+    def __init__(self, key, period, time, home_team_id, home_score, away_team_id, away_score, game_status, game_date, game_time, home_team, away_team, goals):
         self.key = key
         self.period = period
         self.time = time
@@ -29,6 +29,8 @@ class Game:
 
         self.home_team = home_team
         self.away_team = away_team
+
+        self.goals = goals
 
         self.game_state = GameStateChange.NONE
 

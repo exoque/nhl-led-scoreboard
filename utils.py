@@ -134,3 +134,12 @@ def parse_today(config):
         today -= timedelta(days=1)
     #return "2020-2-22"
     return "{}-{}-{}".format(today.year, today.month, today.day)
+
+
+def parse_today_date(config):
+    today = datetime.today()
+    end_of_day = datetime.strptime(config.end_of_day, "%H:%M").replace(year=today.year, month=today.month,
+                                                                       day=today.day)
+    if end_of_day > datetime.now():
+        today -= timedelta(days=1)
+    return today

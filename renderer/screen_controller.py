@@ -109,14 +109,18 @@ class ScreenController:
 #                    self.api_data[updated_data[0]] = updated_data[1]
 
                     self.config.data_needed[DataSource.KEY_GAME_STATS]['key'] = game.key
+                    logging.info("Need data for game key %s", game.key)
                     updated_data = self.data_source.load_game_stats(self.config.data_needed[DataSource.KEY_GAME_STATS]['key'])
 
                     logging.info(updated_data)
-                    if len(updated_data) > 0:
-                        logging.info(updated_data[1])
-                        if len(updated_data[1]) > 0:
+                    if updated_data is None:
+                        logging.info("updated_data is None")
+                        continue
+                    elif len(updated_data) > 0:
+                        if updated_data[1] is not None and len(updated_data[1]) > 0:
                             logging.info(updated_data[1][-1])
                         else:
+                            logging.info("updated_data[1] is None or len = 0")
                             continue
                     else:
                         continue
@@ -125,10 +129,13 @@ class ScreenController:
                     self.data.update_events(game.key, [updated_data[1][-1]])
                     #self.render_state = RenderState.Goal_Light
                     if GameStateChange.HOME_TEAM_SCORED in state_change or GameStateChange.AWAY_TEAM_SCORED in state_change:
+                        logging.info("HOME_TEAM_SCORED or AWAY_TEAM_SCORED")
                         self.event_queue.put((self.data.games[game.key], RenderState.Goal_Light))
                     if GameStateChange.PERIOD_END in state_change:
+                        logging.info("PERIOD_END")
                         self.event_queue.put((self.data.games[game.key], RenderState.Period_End_Start))
                     if GameStateChange.GAME_END in state_change:
+                        logging.info("GAME_END")
                         self.event_queue.put((self.data.games[game.key], RenderState.Game_End_Start))
 
                 logging.info("EVENT QUEUE: ")
